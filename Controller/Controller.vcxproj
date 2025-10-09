@@ -24,7 +24,7 @@
     <ProjectGuid>{74e58f10-d60e-48d7-961f-10605e75596a}</ProjectGuid>
     <RootNamespace>Controller</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ProjectName>Controller-Uebung</ProjectName>
+    <ProjectName>Stromzaehler-Controller-Uebung</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
