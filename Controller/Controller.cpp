@@ -1,3 +1,4 @@
+//controller.cpp
 #include "Controller.h"
 #include <iostream>
 #include <string>
@@ -124,7 +125,7 @@ int* Controller::ablesenZaehler(int nr) {
 // 2.2 Aufgabe 
 int Controller::berechnePruefziffer(const int* werte) {
 // ToDo
-    int summe = 0;
+     int summe = 0;
     for (int i = 0; i < 24; ++i) {
         summe += werte[i];
     }
