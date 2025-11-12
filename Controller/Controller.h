@@ -1,37 +1,43 @@
 #pragma once
 #include <string>
 #include "Serial.h"
+#include "Socket.h"
 
 using namespace std;
 
 // Steuerklasse für die serielle Übung (2.1) und Prüfziffer (2.2)
-// Protokoll (aus Aufgabenstellung):
-//  Anfrage: SOH | "READ" | STX | <nr ASCII> | ETX | '\n'
-//  Antwort: STX | "v1;v2;...;v24" ODER "ERROR" | ETX | ['\n']
-//  (24 ganzzahlige Stundenwerte)
-//  Siehe Serial.h/Serial.cpp: readLine() liefert "" bei nicht geöffnetem Port.
+// ... (Protokoll-Kommentar bleibt) ...
+// NEU: Erweiterung fuer Aufgabe 2.3 (Socket-Kommunikation)
 
 class Controller {
 public:
     static const unsigned char SOH = 0x01;
-	static const unsigned char STX = 0x02;
-	static const unsigned char ETX = 0x03;
+    static const unsigned char STX = 0x02;
+    static const unsigned char ETX = 0x03;
 
-
-	Controller(Serial* com);
-
+    // --- GEAENDERT: Konstruktor ---
+    // Nimmt jetzt alle Parameter gemaess Klassendiagramm (image_3a3959.png)
+    Controller(Serial* com, string host, int port, int kdNr, int anzZaehler);
 
     // 2.1: 24 Stundenwerte vom Zaehlers "nr" lesen
-    // Erwartetes Format der Antwort: STX v1;...;v24;P=x ETX (P= optional)
     int* ablesenZaehler(int nr);
 
-    // 2.2: Pruefziffer berechnen (Standard: 24 Werte)
+    // 2.2: Pruefziffer berechnen
     static int berechnePruefziffer(const int* werte);
 
-    // Optional: Steuerzeichen werden auf der Konsole nicht gedruckt. Diese Funktion macht sie sichtbar.
+  
+    bool sendeTagesverbrauch(int tag);
+
+    // Optional: Steuerzeichen sichtbar machen
     string mitSteuerzeichen(const string& s);
 
 private:
-    Serial* comController;       // Zeiger auf geoeffnete serielle Schnittstelle (extern verwaltet)
-    int     werte[24];           // interner Puffer
+    Serial* comController;       // Zeiger auf geoeffnete serielle Schnittstelle
+    int     werte[24];           // interner Puffer fuer ablesenZaehler
+
+    // --- NEUE ATTRIBUTE (gemaess Diagramm image_3a3959.png) ---
+    string  host;                // Server-Hostname (z.B. "localhost")
+    int     port;                // Server-Port (z.B. 54321)
+    int     kdNr;                // Kundennummer (z.B. 4711)
+    int     anzZaehler;          // Anzahl der angeschlossenen Zaehler (z.B. 3)
 };

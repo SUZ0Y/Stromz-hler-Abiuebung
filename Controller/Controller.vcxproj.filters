@@ -24,12 +24,18 @@
     <ClCompile Include="Serial.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
+    <ClCompile Include="Socket.cpp">
+      <Filter>Quelldateien</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Controller.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
     <ClInclude Include="Serial.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
+    <ClInclude Include="Socket.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
   </ItemGroup>
