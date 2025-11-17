@@ -24,7 +24,7 @@
     <ClCompile Include="Serial.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
-    <ClCompile Include="Socket.cpp">
+    <ClCompile Include="ABI-Socket\Socket.cpp">
       <Filter>Quelldateien</Filter>
     </ClCompile>
   </ItemGroup>
@@ -35,7 +35,10 @@
     <ClInclude Include="Serial.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="Socket.h">
+    <ClInclude Include="Date.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
+    <ClInclude Include="ABI-Socket\Socket.hpp">
       <Filter>Headerdateien</Filter>
     </ClInclude>
   </ItemGroup>

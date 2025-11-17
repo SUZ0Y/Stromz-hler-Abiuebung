@@ -1,228 +1,225 @@
-//controller.cpp
+// Beachte: Die include Reihenfolge ist nicht beliebig! 
+// #include "Serial.h" //>> führt zu 161 Fehlern!
+#include "ABI-Socket/Socket.hpp" 
+#include "Serial.h"
+#include "Date.h"
 #include "Controller.h"
-#include <iostream>
-#include <string>
-#include "Socket.h" // Stellen Sie sicher, dass Socket.h im Includepfad ist
 
-//test 
+Controller::Controller(string host, int port, int kdNr, int anzZaehler)
+{
+	// für Socket
+	this->port = port;
+	this->host = host;
 
-using namespace std;
+	// für Serielle Schnittstelle
+	string port_nr = "";
+	cout << "COM Port Nummer: ";
 
-// --- GEAENDERT: Konstruktor ---
-Controller::Controller(Serial* com, string host, int port, int kdNr, int anzZaehler) {
-    comController = com;
-    this->host = host;
-    this->port = port;
-    this->kdNr = kdNr;
-    this->anzZaehler = anzZaehler;
+	cin >> port_nr;
+	cout << endl;
+	//port_nr = "2";
 
-    for (int i = 0; i < 24; ++i) werte[i] = 0; //startwerte auf null setzten
+	string serieller_port("COM");
+	serieller_port += port_nr;
+	controllerSerial = new Serial((string)serieller_port, 9600, 8, ONESTOPBIT, NOPARITY); // wurde im 1. Teil (Serial) in der main initialisiert
+
+	// Beispielwerte
+	this->anzZaehler = anzZaehler;
+	this->kdNr = kdNr;
+	for (int i = 0; i < 24; ++i) werte[i] = 0;
+}
+
+
+Controller::~Controller(void)
+{
+	controllerSerial->close();
+	delete controllerSerial;
 }
 
 int* Controller::ablesenZaehler(int nr) {
-    // ... (Implementierung von 2.1 bleibt unveraendert) ...
+	cout << '\n' << "------------- Controller-------------" << endl;
 
-    cout << '\n' << "------------- Controller-------------" << endl;
+	// Anfrage: SOH | "READ" | STX | <nr ASCII> | ETX | '\n'
+	string auftrag;
+	// ToDo 
+	// 1. Anfrage zusammenbauen
+	auftrag += SOH;
+	auftrag += "READ";
+	auftrag += STX;
+	auftrag += (nr);
+	auftrag += ETX;
+	auftrag += '\n';
+	// 2. Anfrage an Stromzaehler senden
+	controllerSerial->write(auftrag);
+	cout << "Sende Auftrag: " << Controller::mitSteuerzeichen(auftrag) << endl;
 
-    // Anfrage: SOH | "READ" | STX | <nr ASCII> | ETX | '\n'
-    string auftrag;
 
-    // 1. Anfrage zusammenbauen
-    auftrag += SOH;
-    auftrag += "READ";
-    auftrag += STX;
-    auftrag += to_string(nr);
-    auftrag += ETX; // KORRIGIERT (aus vorherigem Schritt)
-    auftrag += '\n';
+	// Antwort von der Schnittstelle:
+	// STX | 0;0;0;2;3;4;5 ... 5;6;2;1;0;P | ETX
+	// ToDo: Nachricht vom Stromzaehler empfangen
+	string nachricht = controllerSerial->readLine();
+	if (nachricht.empty()) return nullptr;
 
-    // 2. Anfrage an Stromzaehler senden
-    cout << "Sende Auftrag: " << Controller::mitSteuerzeichen(auftrag) << endl;
-    comController->write(auftrag);
+	cout << "Empfange Nachricht vom Stromzaehler	" << Controller::mitSteuerzeichen(nachricht) << endl;
 
-    // Antwort von der Schnittstelle:
-    string nachricht = comController->readLine();
-    cout << "Empfange Nachricht vom Stromzaehler	" << Controller::mitSteuerzeichen(nachricht) << endl;
+	// ToDo Fehlerabfragen erstellen 
+	//for(int i = 0; i < nachricht.size(); i++){
+	if (nachricht[0] != STX) {
+		cout << "Kein STX gefunden! - Abbruch" << endl;
+		return nullptr;
+	}
+	if (nachricht[nachricht.size() - 1] != ETX) {
+		cout << "Kein ETX" << endl;
+		return nullptr;
+	}
 
-    // Fehlerabfragen
-    if (nachricht.empty())
-    {
-        cout << "Fehler: Keine Antwort vom Zaehler empfangen (Port geschlossen) - Abbruch" << endl;
-        return nullptr;
-    }
-    if (nachricht.front() != STX) {
-        cout << "Kein STX gefunden! - Abbruch" << endl;
-        return nullptr;
-    }
-    if (nachricht.back() != ETX) {
-        cout << "Kein ETX - Abbruch" << endl;
-        return nullptr;
-    }
 
-    string wichtigeDaten = nachricht.substr(1, nachricht.size() - 2); //ohne STX und ETX
+	// ToDo: Nutzdaten ausschneiden
+	string daten = nachricht.substr(1, nachricht.size() - 2);
+	cout << "Entferne STX, Prueffziffer und ETX         " << Controller::mitSteuerzeichen(daten) << endl; // Es sollten keine Steuerzeichen sichtbar sein!
 
-    size_t pos_letztes_semikolon = wichtigeDaten.find_last_of(';');
-    if (pos_letztes_semikolon == string::npos) {
-        cout << "Kein Semikolon gefunden (Formatfehler, P fehlt?) - Abbruch" << endl;
-        return nullptr;
-    }
+	// ToDo: Semikolons entfernen und in das int-Feld werte speichern
+	string temp;
+	for (char c : daten) {
+		if (c != ';') {
+			temp.push_back(c);
 
-    string daten;
-    daten = wichtigeDaten.substr(0, pos_letztes_semikolon);
-    string pruefziffer_str = wichtigeDaten.substr(pos_letztes_semikolon + 1);
+		}
+	}
+	daten = temp;
 
-    cout << "Entferne STX, Prueffziffer und ETX         " << Controller::mitSteuerzeichen(daten) << endl;
+	char pruef = daten.back() - '0';
+	daten.pop_back();
 
-    string aktuelle_zahl_str;
-    int werte_index = 0;
+	for (int i = 0; i < 24; i++) {
+		werte[i] = daten[i] - '0';
+	}
 
-    for (size_t i = 0; i < daten.length(); ++i) {
-        char c = daten[i];
-        if (c == ';') {
-            if (!aktuelle_zahl_str.empty()) {
-                werte[werte_index] = stoi(aktuelle_zahl_str);
-                werte_index++;
-                aktuelle_zahl_str = "";
-            }
-        }
-        else {
-            aktuelle_zahl_str += c;
-        }
-    }
+	// Ausgabe
+	cout << "Wandel den String in ein Feld von Integern um		"; for (int i : werte) cout << i;
+	cout << endl << endl;
 
-    if (!aktuelle_zahl_str.empty() && werte_index < 24) {
-        werte[werte_index] = stoi(aktuelle_zahl_str);
-        werte_index++;
-    }
+	// ToDo: Check Pruefziffer
+	int checksumRemote = pruef;
+	if (checksumRemote >= 0) {
+		int checksumLocal = berechnePruefziffer(werte);
+		if (checksumLocal != checksumRemote) {
+			cout << "Pruefziffer falsch (lokal=" << checksumLocal
+				<< ", remote=" << checksumRemote << ")" << endl;
+			return nullptr;
+		}
+	}
 
-    cout << "Wandel den String in ein Feld von Integern um		";
-    for (int i = 0; i < 24; ++i)
-    {
-        cout << werte[i] << " ";
-    }
-    cout << endl << endl;
-
-    int checksumRemote = stoi(pruefziffer_str);
-    int checksumLocal = berechnePruefziffer(werte);
-
-    if (checksumLocal != checksumRemote) {
-        cout << "Pruefziffer falsch (lokal=" << checksumLocal
-            << ", remote=" << checksumRemote << ")" << endl;
-        return nullptr;
-    }
-
-    return werte;
+	return werte;
 }
 
-
+// 2.2 Aufgabe 
 int Controller::berechnePruefziffer(const int* werte) {
-    // ... (Implementierung von 2.2 bleibt unveraendert) ...
-    int summe = 0;
-    for (int i = 0; i < 24; ++i) {
-        summe += werte[i];
-    }
-    return summe % 10;
+	// ToDo
+	int summe = 0;
+
+	for (int i = 0; i < 24; ++i) {
+		if (i % 2 == 0) {
+			summe += werte[i] * 2;
+		}
+		else {
+			summe += werte[i] * 3;
+		}
+	}
+	return summe % 10;
 }
 
+// 2.3 Aufgabe
+bool Controller::sendeTagesverbraeuche() {
+	int verbrauchHeute[24] = { 0 };
+	bool ergebnis = false;
+	Date date;
+	//a) Verbindung zur Seriellen aufnehmen
 
-string Controller::mitSteuerzeichen(const string& s) {
-    // ... (Implementierung bleibt unveraendert) ...
-    string out;
-    for (int i = 0; i < (int)s.size(); ++i) {
-        unsigned char c = (unsigned char)s[i];
-        if (c >= 32 && c < 127) {
-            out += (char)c;
-        }
-        else {
-            out += '<';
-            out += to_string((int)c);
-            out += '>';
-        }
-    }
-    return out;
+		// To Do
+	if (!controllerSerial->open()) {
+		cout << "Serielle Schnittstelle konnte nicht geoeffnet werden." << endl;
+		return false;
+	}
+
+
+	// b) für alle Zähler:
+		// Verbrauchswerte von der Schnittstelle lesen
+		// und in verbrauchHeute stundenweise aufsummieren --> siehe Beispiel in der Aufgabe!
+
+		// To Do
+	for (int i = 0; i < anzZaehler; i++) {
+		int* n = ablesenZaehler(i);
+		for (int j = 0; j < 24; j++) {
+			verbrauchHeute[j] += werte[j];
+		}
+	}
+
+	// c) Schließen der seriellen Schnittstelle
+
+		// To Do
+	controllerSerial->close();
+
+
+	// d) Verbindung zum Server aufnehmen
+	controllerSocket = new Socket("127.0.0.1", 54321);
+
+	if (!controllerSocket->connect()) return false;
+		// Hinweis aus der Aufgabe: 
+		// Die Klassen Date und Socket aus Material 4 
+		// sind zur Implementierung zu verwenden.
+	string zeile = "sende ";
+		// To Do
+	zeile += to_string(kdNr);
+	zeile += " ";
+	zeile += to_string(date.getDay());
+	zeile += " ";
+
+	//e) senden des Tagesverbrauchs
+		//String zusammenstellen
+		// [Kommando]sende   [Kundenummer]4711  [Nr. des Tages im Monat]15                   
+	//zeile += werte[date.getDay() - 1];
+	//zeile
+		// To Do
+	for (int i = 0; i < 24; i++) {
+		zeile += to_string(werte[i]);
+		zeile += ";";
+	}
+	zeile += to_string(berechnePruefziffer(werte));
+
+		// Kommando senden
+	controllerSocket->write(zeile);
+	cout << "Controller sendet die Tagesverbraeuche: " << endl;
+	cout << "Kommando | K.Nr | Tag | addierte Verbrauchswerte pro Stunde | Pruefziffer" << endl;
+	cout << zeile << endl;
+	controllerSocket->close();
+	ergebnis = true;
+	//ergebnis = false; // Connect zum Server fehlgeschlagen!
+
+	return ergebnis;
 }
 
-
-// --- NEU: Implementierung Aufgabe 2.3 ---
-bool Controller::sendeTagesverbrauch(int tag)
+// ist nicht Bestandteil der Aufgabe
+void Controller::eintragenVerbauch(int tag, int* werte)
 {
-    cout << "\n--- Starte sendeTagesverbrauch ---" << endl;
+	// To Do
+}
 
-    // 1. Serielle Schnittstelle pruefen (gemaess unserer Annahe)
-    //    Wir oeffnen/schliessen sie nicht, pruefen nur, ob sie gueltig ist.
-    if (comController == nullptr || !comController->isOpen()) {
-        cout << "Fehler (2.3): Serielle Schnittstelle nicht geoeffnet." << endl;
-        return false;
-    }
+// Extra: Steuerzeichen werden nicht auf der Konsole ausgegeben. Hier wird das geändert.
+string Controller::mitSteuerzeichen(const string& s) {
+	string out;
 
-    // 2. 24-Stunden-Verbrauchswerte aufsummieren
-    int tagesSumme[24] = { 0 }; // Array initialisieren
-
-    cout << "Lese Zaehlerwerte..." << endl;
-    // Wir nehmen an, die Zaehler sind von 1 bis anzZaehler nummeriert
-    for (int nr = 1; nr <= this->anzZaehler; nr++) {
-        int* werte = ablesenZaehler(nr); // Aufruf von 2.1
-
-        if (werte != nullptr) {
-            // Werte zur tagesSumme addieren
-            for (int h = 0; h < 24; h++) {
-                tagesSumme[h] += werte[h];
-            }
-        }
-        else {
-            cout << "Warnung (2.3): Konnte Zaehler " << nr << " nicht lesen. Ueberspringe." << endl;
-            // Die Aufgabe sagt nicht, was bei Fehler passieren soll.
-            // Wir fahren fort, anstatt abzubrechen.
-        }
-    }
-
-    // 3. Serielle Schnittstelle schliessen (ENTFAELLT gemaess unserer Analyse)
-    //    Der Aufrufer (main) ist dafuer zustaendig.
-
-    // 4. Verbindung zum Server aufnehmen (Socket)
-    cout << "Verbinde mit Server " << host << ":" << port << "..." << endl;
-    Socket serverSocket(this->host, this->port); // Gemaess Material 4
-
-    if (!serverSocket.connect()) {
-        cout << "Fehler (2.3): Socket-Verbindung fehlgeschlagen." << endl;
-        return false; // Gemaess Aufgabe
-    }
-    cout << "Socket-Verbindung erfolgreich." << endl;
-
-
-    // 5. Senden des Tagesverbrauchs an den Server
-    // Format: "sende <Kundennummer> <Tag> <Werte...> <Pruefziffer>"
-
-    string sendKommando = "sende ";
-    sendKommando += to_string(this->kdNr);
-    sendKommando += " ";
-    sendKommando += to_string(tag);
-    sendKommando += " ";
-
-    string werteString;
-    int summeFuerPruefziffer = 0;
-
-    for (int h = 0; h < 24; h++) {
-        werteString += to_string(tagesSumme[h]);
-        summeFuerPruefziffer += tagesSumme[h];
-        if (h < 23) {
-            werteString += ";"; // Semikolon-getrennt
-        }
-    }
-
-    // Pruefziffer berechnen (wir nutzen die Logik von 2.2, da nichts anderes spezifiziert)
-    int pruefziffer = summeFuerPruefziffer % 10;
-
-    sendKommando += werteString;
-    sendKommando += " ";
-    sendKommando += to_string(pruefziffer);
-    sendKommando += "\n"; // WICHTIG: Damit der Server readLine() nutzen kann
-
-    cout << "Sende an Server: " << sendKommando; // sendKommando enthaelt schon \n
-    serverSocket.write(sendKommando);
-
-    // 6. Schliessen des Controller-Sockets
-    serverSocket.close();
-    cout << "Socket geschlossen. sendeTagesverbrauch beendet." << endl;
-
-    return true;
+	// „Sichtbar“-Ansicht
+	for (int i = 0; i < (int)s.size(); ++i) {
+		unsigned char c = (unsigned char)s[i];
+		if (c >= 32 && c < 127) {
+			out += (char)c;                 // druckbare ASCII
+		}
+		else {
+			out += '<';
+			out += to_string((int)c);       // Steuerzeichen als Zahl
+			out += '>';
+		}
+	}
+	return out;
 }

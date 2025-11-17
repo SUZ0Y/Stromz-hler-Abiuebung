@@ -24,7 +24,7 @@
     <ProjectGuid>{74e58f10-d60e-48d7-961f-10605e75596a}</ProjectGuid>
     <RootNamespace>Controller</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ProjectName>Stromzaehler-Controller-Uebung</ProjectName>
+    <ProjectName>ControllerClientUebung</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -128,15 +128,16 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="ABI-Socket\Socket.cpp" />
     <ClCompile Include="Controller.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Serial.cpp" />
-    <ClCompile Include="Socket.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ABI-Socket\Socket.hpp" />
     <ClInclude Include="Controller.h" />
+    <ClInclude Include="Date.h" />
     <ClInclude Include="Serial.h" />
-    <ClInclude Include="Socket.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
